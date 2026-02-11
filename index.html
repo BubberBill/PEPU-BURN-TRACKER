@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔥 PEPU Burn Tracker 🐸</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+@keyframes flicker {
+  0%, 100% { opacity: 1; transform: scaleY(1); }
+  25% { opacity: 0.8; transform: scaleY(1.05) scaleX(0.95); }
+  50% { opacity: 0.9; transform: scaleY(0.95) scaleX(1.05); }
+  75% { opacity: 0.85; transform: scaleY(1.02); }
+}
+
+@keyframes rise {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-80px) scale(0.3); }
+}
+
+@keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+@keyframes countUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes eyeBlink { 0%, 45%, 55%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.1); } }
+@keyframes sweatDrop { 0% { opacity: 0; transform: translateY(-5px); } 50% { opacity: 1; } 100% { opacity: 0; transform: translateY(15px); } }
+
+body {
+  background: #0a0a0a;
+  color: #e0e0e0;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.bg-particles {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 0;
+  background: radial-gradient(ellipse at 50% 100%, rgba(255,100,0,0.08) 0%, transparent 60%),
+              radial-gradient(ellipse at 20% 20%, rgba(0,255,65,0.03) 0%, transparent 40%);
+}
+
+.container { max-width: 900px; margin: 0 auto; padding: 20px; position: relative; z-index: 1; }
+
+header {
+  text-align: center; padding: 30px 0 10px;
+}
+
+header h1 {
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  background: linear-gradient(135deg, #00ff41, #ff6600, #ff3300);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: none; margin-bottom: 8px;
+}
+
+header .tagline {
+  color: #888; font-size: 1.1rem; font-style: italic;
+}
+
+/* Pepe Character Images */
+.pepe-container { text-align: center; margin: 10px 0; position: relative; height: 200px; }
+.pepe-img {
+  height: 200px; width: auto; transition: opacity 0.5s ease;
+  position: absolute; left: 50%; transform: translateX(-50%);
+  filter: drop-shadow(0 0 20px rgba(255,102,0,0.3));
+}
+.pepe-img.hidden { opacity: 0; pointer-events: none; }
+.pepe-img.visible { opacity: 1; }
+.pepe-container:hover .pepe-img { filter: drop-shadow(0 0 30px rgba(0,255,65,0.4)); }
+
+/* Fire container around burn counter */
+.burn-section {
+  position: relative; text-align: center; margin: 20px 0;
+  padding: 40px 20px; border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255,60,0,0.08) 0%, rgba(0,0,0,0) 100%);
+  border: 1px solid rgba(255,100,0,0.2);
+}
+
+.flames {
+  position: absolute; bottom: 0; left: 0; width: 100%; height: 60px;
+  display: flex; justify-content: center; gap: 4px; pointer-events: none;
+  overflow: hidden; border-radius: 0 0 20px 20px;
+}
+
+.flame {
+  width: 18px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  animation: flicker 0.8s ease-in-out infinite alternate;
+  transform-origin: bottom center;
+}
+
+.flame:nth-child(odd) { background: linear-gradient(to top, #ff3300, #ff9900, transparent); height: 40px; animation-delay: 0.1s; }
+.flame:nth-child(even) { background: linear-gradient(to top, #ff6600, #ffcc00, transparent); height: 30px; animation-delay: 0.3s; }
+.flame:nth-child(3n) { height: 50px; animation-delay: 0.5s; }
+
+.burn-label { font-size: 0.9rem; color: #ff9944; text-transform: uppercase; letter-spacing: 3px; margin-bottom: 8px; }
+
+.burn-amount {
+  font-size: clamp(2.2rem, 7vw, 4rem);
+  font-weight: 900; color: #ff6600;
+  animation: pulse 3s ease-in-out infinite;
+  text-shadow: 0 0 30px rgba(255,102,0,0.5);
+  font-variant-numeric: tabular-nums;
+}
+
+.burn-amount .unit { font-size: 0.4em; color: #ff9944; }
+
+.burn-usd {
+  font-size: 1.3rem; color: #00ff41; margin-top: 6px;
+  text-shadow: 0 0 10px rgba(0,255,65,0.3);
+}
+
+.shadow-realm {
+  margin-top: 10px; font-size: 0.85rem; color: #666;
+}
+
+/* Stats grid */
+.stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px; margin: 24px 0;
+}
+
+.stat-card {
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 14px; padding: 20px; text-align: center;
+  transition: border-color 0.3s;
+}
+.stat-card:hover { border-color: rgba(0,255,65,0.3); }
+.stat-card .label { font-size: 0.8rem; color: #888; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 8px; }
+.stat-card .value { font-size: 1.5rem; font-weight: 700; color: #00ff41; }
+.stat-card .value.orange { color: #ff6600; }
+
+/* Burn bar */
+.burn-bar-wrap { margin: 24px 0; }
+.burn-bar-labels { display: flex; justify-content: space-between; font-size: 0.8rem; color: #888; margin-bottom: 6px; }
+.burn-bar {
+  height: 24px; background: rgba(255,255,255,0.05); border-radius: 12px; overflow: hidden;
+  position: relative;
+}
+.burn-bar-fill {
+  height: 100%; border-radius: 12px;
+  background: linear-gradient(90deg, #ff3300, #ff6600, #ffaa00);
+  transition: width 1s ease; position: relative;
+}
+.burn-bar-fill::after {
+  content: '🔥'; position: absolute; right: -6px; top: -2px; font-size: 1.2rem;
+}
+
+/* History */
+.history { margin: 24px 0; }
+.history h2 { color: #ff9944; font-size: 1.3rem; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+.history-item {
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 12px; padding: 16px; margin-bottom: 10px;
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+}
+.history-item .amount { font-size: 1.2rem; font-weight: 700; color: #ff6600; }
+.history-item .meta { font-size: 0.8rem; color: #888; }
+.history-item a { color: #00ff41; text-decoration: none; font-size: 0.8rem; }
+.history-item a:hover { text-decoration: underline; }
+
+/* Footer */
+footer {
+  text-align: center; padding: 30px 0 20px; color: #444; font-size: 0.8rem;
+}
+footer .refresh-info { color: #666; margin-bottom: 6px; }
+
+/* Loading */
+.loading { color: #666; }
+
+/* Ember particles */
+.ember {
+  position: fixed; width: 4px; height: 4px; border-radius: 50%;
+  background: #ff6600; pointer-events: none; z-index: 0;
+  animation: rise 3s linear forwards;
+}
+
+@media (max-width: 600px) {
+  .container { padding: 12px; }
+  .burn-section { padding: 30px 14px; }
+  .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat-card { padding: 14px; }
+  .history-item { flex-direction: column; align-items: flex-start; }
+}
+</style>
+</head>
+<body>
+<div class="bg-particles"></div>
+<div class="container">
+  <header>
+    <h1>🔥 PEPU Burn Tracker 🐸</h1>
+    <div class="tagline">Watching tokens get sent to the shadow realm</div>
+  </header>
+
+  <!-- Pepe Character -->
+  <div class="pepe-container" id="pepe">
+    <img src="pepu-chill.gif" alt="PEPU Chill" class="pepe-img visible" id="pepuChill">
+    <img src="pepu-rage.webp" alt="PEPU Rage" class="pepe-img hidden" id="pepuRage">
+  </div>
+
+  <!-- Main burn counter -->
+  <div class="burn-section">
+    <div class="flames" id="flames"></div>
+    <div class="burn-label">🔥 Total PEPU Burned 🔥</div>
+    <div class="burn-amount" id="burnAmount"><span class="loading">Loading...</span></div>
+    <div class="burn-usd" id="burnUsd"></div>
+    <div class="shadow-realm" id="shadowRealm">Gone forever 🔥</div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat-card">
+      <div class="label">Original Supply</div>
+      <div class="value" id="origSupply">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Current Supply</div>
+      <div class="value" id="curSupply">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">% Burned</div>
+      <div class="value orange" id="pctBurned">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">PEPU Price</div>
+      <div class="value" id="pepuPrice">—</div>
+    </div>
+  </div>
+
+  <!-- Burn progress bar -->
+  <div class="burn-bar-wrap">
+    <div class="burn-bar-labels">
+      <span>0%</span><span>Burned</span><span>100%</span>
+    </div>
+    <div class="burn-bar">
+      <div class="burn-bar-fill" id="burnBarFill" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Burn History -->
+  <div class="history">
+    <h2>🕰️ Burn History</h2>
+    <div id="historyList">
+      <div class="history-item">
+        <div>
+          <div class="amount">650,000,000 PEPU 🔥</div>
+          <div class="meta">Block #24419308 • Massive burn event</div>
+        </div>
+        <a href="https://etherscan.io/tx/0x263627a876419bec3b190ec70ee08ecdb302913e50c3ce15c694b10760cb49bf" target="_blank">View on Etherscan ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div class="refresh-info">Auto-refreshes every 60s • Last updated: <span id="lastUpdate">—</span></div>
+    <div>PEPU Burn Tracker • Not financial advice • Just vibes 🐸</div>
+  </footer>
+</div>
+
+<script>
+const RPC = 'https://eth.llamarpc.com';
+const TOKEN = '0x93aa0ccd1e5628d3a841c4dbdf602d9eb04085d6';
+const ORIGINAL_SUPPLY = 16_000_000_000;
+const COINGECKO = 'https://api.coingecko.com/api/v3/simple/price?ids=pepe-unchained&vs_currencies=usd';
+const taglines = [
+  'Gone forever 🔥', 'Sent to the shadow realm 💀', 'Reduced to ashes 🔥',
+  'Yeeted into the void ☠️', 'Not even Pepe can save them 🐸', 'Crispy tokens 🍳',
+  'Thanos-snapped 🫰', 'Into the incinerator 🏭', 'Rest in pepperoni 🍕'
+];
+
+// Generate flames
+const flamesEl = document.getElementById('flames');
+for (let i = 0; i < 30; i++) {
+  const f = document.createElement('div');
+  f.className = 'flame';
+  flamesEl.appendChild(f);
+}
+
+// Ember particles
+function spawnEmber() {
+  const e = document.createElement('div');
+  e.className = 'ember';
+  e.style.left = (Math.random() * 100) + 'vw';
+  e.style.bottom = '0';
+  e.style.animationDuration = (2 + Math.random() * 3) + 's';
+  e.style.opacity = Math.random() * 0.7 + 0.3;
+  e.style.background = Math.random() > 0.5 ? '#ff6600' : '#ffaa00';
+  document.body.appendChild(e);
+  setTimeout(() => e.remove(), 5000);
+}
+setInterval(spawnEmber, 400);
+
+function fmt(n) {
+  return n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+}
+
+function fmtB(n) {
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  return fmt(n);
+}
+
+async function ethCall(to, data) {
+  const res = await fetch(RPC, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to, data }, 'latest'] })
+  });
+  const j = await res.json();
+  return j.result;
+}
+
+async function fetchPrice() {
+  try {
+    const res = await fetch(COINGECKO);
+    const j = await res.json();
+    return j['pepe-unchained']?.usd || 0;
+  } catch { return 0; }
+}
+
+async function update() {
+  try {
+    // Get totalSupply
+    const raw = await ethCall(TOKEN, '0x18160ddd');
+    const currentSupply = Number(BigInt(raw) / BigInt(10 ** 18));
+    const burned = ORIGINAL_SUPPLY - currentSupply;
+    const pct = (burned / ORIGINAL_SUPPLY * 100);
+    const price = await fetchPrice();
+    const burnedUsd = burned * price;
+
+    // Update DOM
+    document.getElementById('burnAmount').innerHTML = `${fmt(burned)} <span class="unit">PEPU</span>`;
+    document.getElementById('burnUsd').textContent = burnedUsd > 0 ? `≈ $${fmtB(burnedUsd)} USD burned` : '';
+    document.getElementById('origSupply').textContent = fmtB(ORIGINAL_SUPPLY);
+    document.getElementById('curSupply').textContent = fmtB(currentSupply);
+    document.getElementById('pctBurned').textContent = pct.toFixed(2) + '%';
+    document.getElementById('pepuPrice').textContent = price > 0 ? '$' + price.toFixed(6) : '—';
+    document.getElementById('burnBarFill').style.width = Math.min(pct, 100) + '%';
+    document.getElementById('shadowRealm').textContent = taglines[Math.floor(Math.random() * taglines.length)];
+    document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+
+    // Pepe reactions - swap images based on burn activity
+    const pepuChill = document.getElementById('pepuChill');
+    const pepuRage = document.getElementById('pepuRage');
+    if (pct > 5) {
+      // Big burns = rage mode
+      pepuChill.classList.remove('visible'); pepuChill.classList.add('hidden');
+      pepuRage.classList.remove('hidden'); pepuRage.classList.add('visible');
+    } else {
+      // Normal = chill mode
+      pepuChill.classList.remove('hidden'); pepuChill.classList.add('visible');
+      pepuRage.classList.remove('visible'); pepuRage.classList.add('hidden');
+    }
+  } catch (e) {
+    console.error('Update failed:', e);
+    document.getElementById('burnAmount').innerHTML = '<span class="loading">Error fetching data — retrying...</span>';
+  }
+}
+
+update();
+setInterval(update, 60000);
+</script>
+</body>
+</html>
